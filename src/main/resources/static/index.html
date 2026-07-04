@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI/CD Pipeline Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f5f3ee;
+    --background: #f8f6f1;
+    --ink: #2a2820;
+    --card: #ffffff;
+    --forest: #1a3d28;
+    --moss: #3d9e6b;
+    --terracotta: #c96b4b;
+    --amber-soft: #d4a44a;
+    --slate-blue: #5a7a9f;
+    --destructive: #b53030;
+    --secondary: #f0ede5;
+    --muted: #f0ede5;
+    --muted-fg: #7a7468;
+    --accent: #d8f0e4;
+    --accent-fg: #1a3d28;
+    --border: #e5e1d8;
+    --ring: #3d9e6b;
+    --font-display: "EB Garamond", Georgia, serif;
+    --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--background);
+    color: var(--ink);
+    font: 400 14px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1400px; margin: 0 auto; padding: 32px 24px; }
+
+  .eyebrow {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted-fg);
+  }
+
+  .page-header {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+  }
+  .page-header .eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .page-header .eyebrow::before {
+    content: ""; display: inline-block; width: 24px; height: 1px; background: var(--muted-fg);
+  }
+  .page-header h1 {
+    font-family: var(--font-display); font-size: clamp(2rem, 4vw, 3rem); font-weight: 400;
+    line-height: 1.05; text-wrap: balance;
+  }
+  .page-header .subtitle {
+    margin-top: 8px; font-size: 0.875rem; color: var(--muted-fg); max-width: 520px; text-wrap: pretty;
+  }
+  .page-header-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+    padding: 2px 10px; font-size: 0.68rem; font-weight: 500;
+    box-shadow: 0 0 0 1px currentColor inset;
+  }
+  .status-pill::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0;
+  }
+  .status-pill.pushed        { color: var(--slate-blue);  background: rgba(90, 122, 159, 0.12); }
+  .status-pill.running       { color: var(--amber-soft);  background: rgba(212, 164, 74, 0.12); }
+  .status-pill.failed        { color: var(--terracotta);  background: rgba(201, 107, 75, 0.12); }
+  .status-pill.deployed      { color: var(--moss);        background: rgba(61, 158, 107, 0.12); }
+  .status-pill.deploy_failed { color: var(--destructive); background: rgba(181, 48, 48, 0.12); }
+
+  .conn-pill {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 26px;
+    border-radius: 999px; padding: 2px 12px; font-size: 0.72rem; font-weight: 500;
+    color: var(--terracotta); background: rgba(201, 107, 75, 0.12);
+    box-shadow: 0 0 0 1px currentColor inset;
+    transition-property: color, background-color; transition-duration: 300ms;
+  }
+  .conn-pill::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+  }
+  .conn-pill.live { color: var(--moss); background: rgba(61, 158, 107, 0.12); }
+
+  .win-toggle {
+    display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--card);
+  }
+  .win-toggle button {
+    min-width: 48px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted-fg); font: 500 0.85rem var(--font-sans);
+    cursor: pointer;
+    transition-property: background-color, color, scale; transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  .win-toggle button:hover { background: var(--muted); }
+  .win-toggle button:active { scale: 0.96; }
+  .win-toggle button.active { background: var(--accent); color: var(--accent-fg); }
+  .win-toggle button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    border-radius: 12px; border: 1px solid var(--border); background: var(--card);
+    overflow: hidden; margin-bottom: 24px;
+  }
+  .kpi-cell { padding: 20px; border-right: 1px solid var(--border); }
+  .kpi-cell:last-child { border-right: none; }
+  .kpi-label { margin-bottom: 8px; }
+  .kpi-value {
+    font-family: var(--font-display); font-size: 2.8rem; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-hint {
+    font-size: 0.72rem; color: var(--muted-fg); margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section {
+    border-radius: 12px; border: 1px solid var(--border); background: var(--card);
+    overflow: hidden; margin-bottom: 24px;
+  }
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; border-bottom: 1px solid var(--border);
+  }
+  .section-header h2 {
+    font-family: var(--font-display); font-size: 1.2rem; font-weight: 400; text-wrap: balance;
+  }
+  .section-header .count { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted-fg); }
+
+  .pipeline-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px; padding: 16px;
+  }
+  .plot-card {
+    border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+    padding: 16px; display: grid; gap: 10px; align-content: start;
+    transition-property: border-color, box-shadow; transition-duration: 300ms;
+  }
+  .plot-card.flash { border-color: rgba(61, 158, 107, 0.5); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); }
+  .plot-card h3 {
+    font-family: var(--font-display); font-size: 1.25rem; font-weight: 400;
+    line-height: 1.2; overflow-wrap: anywhere;
+  }
+  .plot-card .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .plot-card .branch { font-size: 0.82rem; color: var(--muted-fg); overflow-wrap: anywhere; }
+  .tag {
+    display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px;
+    font-size: 0.68rem; font-weight: 500; background: var(--accent); color: var(--accent-fg);
+  }
+  .plot-meta {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding-top: 10px; border-top: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted-fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .feed-wrap { max-height: 380px; overflow-y: auto; }
+  .feed-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .feed-table thead { position: sticky; top: 0; background: var(--paper); z-index: 1; }
+  .feed-table th {
+    padding: 10px 20px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted-fg); text-align: left; white-space: nowrap;
+  }
+  .feed-table td { padding: 10px 20px; vertical-align: middle; }
+  .feed-table tbody tr { border-top: 1px solid var(--border); }
+  .feed-table td.mono {
+    font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted-fg);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .feed-table td.repo-cell { font-family: var(--font-display); font-size: 1rem; font-style: italic; }
+  .table-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 20px; border-top: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted-fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 48px 24px; text-align: center;
+  }
+  .empty-state .empty-title { font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 8px; }
+  .empty-state .empty-hint { font-size: 0.875rem; color: var(--muted-fg); max-width: 320px; text-wrap: pretty; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stagger { opacity: 0; translate: 0 12px; filter: blur(4px); animation: fadeInUp 400ms ease-out forwards; }
+    .stagger:nth-child(1) { animation-delay: 0ms; }
+    .stagger:nth-child(2) { animation-delay: 100ms; }
+    .stagger:nth-child(3) { animation-delay: 200ms; }
+    .stagger:nth-child(4) { animation-delay: 300ms; }
+    @keyframes fadeInUp { to { opacity: 1; translate: 0 0; filter: blur(0); } }
+    .status-pill.running::before { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.4; } }
+    .feed-table tbody tr.enter { animation: rowIn 300ms ease-out; }
+    @keyframes rowIn { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-header stagger">
+    <div>
+      <div class="eyebrow">DataEarth — Delivery Observability</div>
+      <h1>Pipeline Dashboard</h1>
+      <p class="subtitle">Live CI/CD events from GitHub and GitLab, normalized through Kafka into DORA metrics and per-branch pipeline state.</p>
+    </div>
+    <div class="page-header-actions">
+      <span id="conn" class="conn-pill" role="status" aria-live="polite">connecting…</span>
+      <div class="win-toggle" role="group" aria-label="DORA metrics window">
+        <button id="win-7d" class="active" aria-pressed="true">7d</button>
+        <button id="win-30d" aria-pressed="false">30d</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpi-strip stagger" aria-label="DORA metrics">
+    <div class="kpi-cell">
+      <div class="kpi-label eyebrow">Deployment frequency</div>
+      <div class="kpi-value" id="m-freq">–</div>
+      <div class="kpi-hint" id="m-freq-sub"></div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label eyebrow">Lead time for changes</div>
+      <div class="kpi-value" id="m-lead">–</div>
+      <div class="kpi-hint" id="m-lead-sub"></div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label eyebrow">Change failure rate</div>
+      <div class="kpi-value" id="m-cfr">–</div>
+      <div class="kpi-hint" id="m-cfr-sub"></div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label eyebrow">Mean time to recovery</div>
+      <div class="kpi-value" id="m-mttr">–</div>
+      <div class="kpi-hint" id="m-mttr-sub"></div>
+    </div>
+  </section>
+
+  <section class="section stagger">
+    <div class="section-header">
+      <h2>Live pipelines</h2>
+      <span class="count" id="pipeline-count"></span>
+    </div>
+    <div id="pipelines" class="pipeline-grid">
+      <div class="empty-state" role="status">
+        <div class="empty-title">Waiting for events</div>
+        <div class="empty-hint">Pipeline cards appear here as webhook events arrive.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section stagger">
+    <div class="section-header">
+      <h2>Event feed</h2>
+      <span class="count" id="dora-window">window: 7d</span>
+    </div>
+    <div class="feed-wrap">
+      <table class="feed-table">
+        <thead>
+          <tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Repository</th><th scope="col">Branch</th><th scope="col">Actor</th></tr>
+        </thead>
+        <tbody id="feed">
+          <tr class="empty-row"><td colspan="5">
+            <div class="empty-state" role="status">
+              <div class="empty-title">No events yet</div>
+              <div class="empty-hint">The 50 most recent events will stream in here.</div>
+            </div>
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footer"><span id="feed-count">0 events</span><span>most recent first</span></div>
+  </section>
+</div>
+<script>
+const state = new Map();
+let doraWindow = '7d';
+let feedTotal = 0;
+
+const fmtMs = ms => {
+  if (ms == null) return '–';
+  if (ms < 1000) return ms + ' ms';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + 'm ' + (s % 60) + 's';
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + 'h ' + (m % 60) + 'm';
+  return (h / 24).toFixed(1) + 'd';
+};
+const ago = iso => {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
+  if (s < 60) return s + 's ago';
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + 'm ago';
+  const h = Math.floor(m / 60);
+  return h < 24 ? h + 'h ago' : Math.floor(h / 24) + 'd ago';
+};
+const esc = t => { const d = document.createElement('span'); d.textContent = t ?? ''; return d.innerHTML; };
+const stateClass = t => ({push:'pushed', pipeline_started:'running', job_failed:'failed',
+  deploy_succeeded:'deployed', deploy_failed:'deploy_failed'})[t] || 'pushed';
+
+function renderPipelines() {
+  const el = document.getElementById('pipelines');
+  document.getElementById('pipeline-count').textContent =
+    state.size > 0 ? state.size + ' active' : '';
+  if (state.size === 0) {
+    el.innerHTML = `<div class="empty-state" role="status">
+      <div class="empty-title">Waiting for events</div>
+      <div class="empty-hint">Pipeline cards appear here as webhook events arrive.</div>
+    </div>`;
+    return;
+  }
+  const items = [...state.values()].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+  el.innerHTML = items.map(p => `
+    <article class="plot-card" id="card-${esc(p.repo)}:${esc(p.branch)}">
+      <div class="row">
+        <h3>${esc(p.repo)}</h3>
+        <span class="tag">${esc(p.provider)}</span>
+      </div>
+      <div class="row">
+        <span class="status-pill ${esc(p.status)}">${esc(p.status.replace('_', ' '))}</span>
+        <span class="branch">${esc(p.branch)}</span>
+      </div>
+      <div class="plot-meta">
+        ${p.commit_sha ? `<span>${esc(p.commit_sha.slice(0, 8))}</span>` : ''}
+        ${p.actor ? `<span>@${esc(p.actor)}</span>` : ''}
+        ${p.duration_ms != null ? `<span>${fmtMs(p.duration_ms)}</span>` : ''}
+        <span data-ts="${esc(p.updated_at)}">${ago(p.updated_at)}</span>
+      </div>
+    </article>`).join('');
+}
+
+function addFeedItem(ev) {
+  const feed = document.getElementById('feed');
+  const emptyRow = feed.querySelector('.empty-row');
+  if (emptyRow) emptyRow.remove();
+  const row = document.createElement('tr');
+  row.className = 'enter';
+  row.innerHTML = `<td class="mono">${new Date(ev.timestamp).toLocaleTimeString()}</td>
+    <td><span class="status-pill ${esc(stateClass(ev.event_type))}">${esc(ev.event_type.replace('_', ' '))}</span></td>
+    <td class="repo-cell">${esc(ev.repo)}</td>
+    <td class="mono">${esc(ev.branch)}</td>
+    <td class="mono">${ev.actor ? '@' + esc(ev.actor) : '–'}</td>`;
+  feed.prepend(row);
+  while (feed.children.length > 50) feed.lastChild.remove();
+  feedTotal += 1;
+  document.getElementById('feed-count').textContent =
+    Math.min(feedTotal, 50) + (feedTotal > 50 ? ' of ' + feedTotal : '') + ' events';
+}
+
+async function loadPipelines() {
+  const res = await fetch('/api/pipelines');
+  (await res.json()).forEach(p => state.set(p.repo + ':' + p.branch, p));
+  renderPipelines();
+}
+
+async function loadDora() {
+  const res = await fetch('/api/metrics/dora?window=' + doraWindow);
+  const d = await res.json();
+  document.getElementById('dora-window').textContent = 'window: ' + doraWindow;
+  document.getElementById('m-freq').textContent = d.deployment_frequency_per_day.toFixed(2) + '/day';
+  document.getElementById('m-freq-sub').textContent =
+    d.deployments_succeeded + ' deploys in ' + d.window_days + 'd';
+  document.getElementById('m-lead').textContent = fmtMs(d.lead_time_p50_ms);
+  document.getElementById('m-lead-sub').textContent =
+    d.lead_time_avg_ms != null ? 'avg ' + fmtMs(d.lead_time_avg_ms) + ' · ' + d.lead_time_samples + ' samples' : 'no samples yet';
+  document.getElementById('m-cfr').textContent =
+    d.change_failure_rate != null ? (d.change_failure_rate * 100).toFixed(1) + '%' : '–';
+  document.getElementById('m-cfr-sub').textContent =
+    d.deployments_failed + ' failed / ' + (d.deployments_failed + d.deployments_succeeded) + ' total';
+  document.getElementById('m-mttr').textContent = fmtMs(d.mttr_avg_ms);
+  document.getElementById('m-mttr-sub').textContent =
+    d.mttr_samples > 0 ? d.mttr_samples + ' recoveries' : 'no incidents recovered yet';
+}
+
+function connect() {
+  const es = new EventSource('/api/events/stream');
+  const conn = document.getElementById('conn');
+  es.onopen = () => { conn.classList.add('live'); conn.textContent = 'live'; };
+  es.onerror = () => { conn.classList.remove('live'); conn.textContent = 'reconnecting…'; };
+  es.addEventListener('pipeline-update', e => {
+    const { event, state: ps } = JSON.parse(e.data);
+    state.set(ps.repo + ':' + ps.branch, ps);
+    renderPipelines();
+    addFeedItem(event);
+    const card = document.getElementById('card-' + ps.repo + ':' + ps.branch);
+    if (card) { card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 600); }
+  });
+}
+
+for (const w of ['7d', '30d']) {
+  document.getElementById('win-' + w).addEventListener('click', () => {
+    doraWindow = w;
+    document.querySelectorAll('.win-toggle button').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    const btn = document.getElementById('win-' + w);
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    loadDora();
+  });
+}
+
+setInterval(() => document.querySelectorAll('[data-ts]')
+  .forEach(el => el.textContent = ago(el.dataset.ts)), 10_000);
+setInterval(loadDora, 30_000);
+
+loadPipelines(); loadDora(); connect();
+</script>
+</body>
+</html>

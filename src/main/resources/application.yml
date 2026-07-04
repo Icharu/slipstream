@@ -1,0 +1,63 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: ci-pipeline-dashboard
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: ci-dashboard
+      auto-offset-reset: earliest
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: com.dataearth.cidashboard.event
+        spring.json.value.default.type: com.dataearth.cidashboard.event.CiEvent
+        spring.json.use.type.headers: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/${POSTGRES_DB:cidash}
+    username: ${POSTGRES_USER:cidash}
+    password: ${POSTGRES_PASSWORD:}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+ci-dashboard:
+  topics:
+    events: ci-events
+    dead-letter: ci-events-dlt
+  redis:
+    live-state-ttl: 1h
+    dedupe-ttl: 24h
+  webhooks:
+    github-secret: ${GITHUB_WEBHOOK_SECRET:}
+    gitlab-token: ${GITLAB_WEBHOOK_TOKEN:}
+    rate-limit:
+      capacity: 30
+      refill-per-second: 10
